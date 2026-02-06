@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Баскетбол 🏀 NFT Мишки</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #ffffff);
+            --text-color: var(--tg-theme-text-color, #000000);
+            --button-color: var(--tg-theme-button-color, #2481cc);
+            --button-text: var(--tg-theme-button-text-color, #ffffff);
+            --hint-color: var(--tg-theme-hint-color, #999999);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            overflow: hidden;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+        }
+
+        header {
+            padding: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+
+        #stats {
+            display: flex;
+            justify-content: space-around;
+            padding: 10px;
+            font-size: 1.1rem;
+            background: rgba(0,0,0,0.05);
+        }
+
+        #game-field {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            cursor: crosshair;
+        }
+
+        .target {
+            position: absolute;
+            font-size: 3rem;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            animation: fadeInOut 1.5s forwards;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 70px;
+            height: 70px;
+            z-index: 10;
+        }
+
+        @keyframes fadeInOut {
+            0% { transform: scale(0); opacity: 0; }
+            20% { transform: scale(1.2); opacity: 1; }
+            80% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .btn {
+            background-color: var(--button-color);
+            color: var(--button-text);
+            border: none;
+            padding: 15px 30px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-top: 20px;
+            width: 80%;
+            max-width: 300px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .btn:active {
+            opacity: 0.8;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #result-text {
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+        }
+
+        #phrase {
+            color: var(--hint-color);
+            font-style: italic;
+            margin-bottom: 20px;
+        }
+
+        .nft-bear {
+            font-size: 5rem;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <header>Баскетбол 🏀 NFT мишки</header>
+    
+    <div id="stats">
+        <div>Очки: <span id="score">0</span></div>
+        <div>Время: <span id="timer">30</span>с</div>
+    </div>
+
+    <div id="game-field"></div>
+
+    <!-- Начальный и финальный экран -->
+    <div id="overlay">
+        <div class="nft-bear">🐻🏀</div>
+        <div id="result-container" class="hidden">
+            <div id="result-text">Результат: 0</div>
+            <div id="phrase">Продолжай в том же духе и ты сможешь стать топ один!</div>
+        </div>
+        <button id="start-btn" class="btn">Играть</button>
+        <button id="share-btn" class="btn hidden">Поделиться результатом</button>
+    </div>
+</div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand(); // Расширяем на все окно
+
+    let score = 0;
+    let timeLeft = 30;
+    let gameInterval;
+    let spawnInterval;
+    const gameField = document.getElementById('game-field');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('start-btn');
+    const shareBtn = document.getElementById('share-btn');
+    const resultContainer = document.getElementById('result-container');
+    const resultText = document.getElementById('result-text');
+
+    const icons = ['🏀', '⭐', '❤️', '🐻', '💎'];
+
+    function startGame() {
+        score = 0;
+        timeLeft = 30;
+        scoreEl.textContent = score;
+        timerEl.textContent = timeLeft;
+        overlay.classList.add('hidden');
+        resultContainer.classList.add('hidden');
+        shareBtn.classList.add('hidden');
+
+        gameInterval = setInterval(updateTimer, 1000);
+        spawnInterval = setInterval(spawnElement, 600);
+    }
+
+    function updateTimer() {
+        timeLeft--;
+        timerEl.textContent = timeLeft;
+        if (timeLeft <= 0) {
+            endGame();
+        }
+    }
+
+    function spawnElement() {
+        const target = document.createElement('div');
+        target.className = 'target';
+        target.innerHTML = icons[Math.floor(Math.random() * icons.length)];
+        
+        // Рандомная позиция с учетом границ
+        const x = Math.random() * (gameField.offsetWidth - 80);
+        const y = Math.random() * (gameField.offsetHeight - 80);
+        
+        target.style.left = x + 'px';
+        target.style.top = y + 'px';
+
+        // Обработка клика/тапа
+        const hit = () => {
+            score++;
+            scoreEl.textContent = score;
+            target.remove();
+            tg.HapticFeedback.impactOccurred('light'); // Виброотклик
+        };
+
+        target.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            hit();
+        });
+        target.addEventListener('mousedown', hit);
+
+        gameField.appendChild(target);
+
+        // Удаление элемента через 1.2 секунды, если не нажали
+        setTimeout(() => {
+            if (target.parentNode) {
+                target.remove();
+            }
+        }, 1200);
+    }
+
+    function endGame() {
+        clearInterval(gameInterval);
+        clearInterval(spawnInterval);
+        gameField.innerHTML = '';
+        
+        resultText.textContent = XXXINLINECODEXXX1XXXINLINECODEXXX;
+        overlay.classList.remove('hidden');
+        resultContainer.classList.remove('hidden');
+        shareBtn.classList.remove('hidden');
+        startBtn.textContent = 'Играть снова';
+        
+        tg.HapticFeedback.notificationOccurred('success');
+    }
+
+    startBtn.addEventListener('click', startGame);
+
+    shareBtn.addEventListener('click', () => {
+        const text = XXXINLINECODEXXX2XXXINLINECODEXXX;
+        const url = XXXINLINECODEXXX3XXXINLINECODEXXX;
+        tg.openTelegramLink(url);
+    });
+
+    // Инициализация цветов темы
+    document.body.style.backgroundColor = 'var(--bg-color)';
+    document.body.style.color = 'var(--text-color)';
+</script>
+
+</body>
+</html>
